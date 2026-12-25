@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Payment record</title>
+<meta name="claude:search" content="A simple payment record sheet for a small shop. Add a customer, amount, UPI or cash, and paid or pending, then search by name to see the pending total. Plain ledger style; a prototype digital notebook.">
+<style>
+:root{--bg:#eef3f8;--card:#fff;--ink:#14263d;--line:#b9cbe0;--red:#b3261e;--green:#1d6b45;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a28;--card:#172437;--ink:#e6eef8;--line:#34496a;--red:#ff9a91;--green:#7fd6a8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101a28;--card:#172437;--ink:#e6eef8;--line:#34496a;--red:#ff9a91;--green:#7fd6a8;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:16px}
+h1{margin:0;font-size:1.6rem}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+label{display:block;font-size:.85rem}
+.wide{grid-column:1/-1}
+input,select,button{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px}
+button{cursor:pointer}
+.save{background:var(--ink);color:var(--bg)}
+#total{font-size:1.25rem;margin:16px 0 8px}
+ul{list-style:none;padding:0 0 0 12px;border-left:3px double var(--red)}
+li{border-bottom:1px solid var(--line);padding:10px 0}
+.row{display:flex;justify-content:space-between;gap:8px}
+.acts{display:flex;gap:8px;margin-top:6px}
+.acts button{width:auto;padding:4px 10px;font-size:.85rem}
+.Pending{color:var(--red)}.Paid{color:var(--green)}
+</style>
+</head>
+<body>
+<main>
+<h1>Payment record</h1>
+<p>Saved only in this browser. This is a test version, so keep your notebook too.</p>
+<form id="f">
+<label class="wide">Customer name<input id="name" required></label>
+<label>Amount (₹)<input id="amount" type="number" min="1" step="0.01" required></label>
+<label>Date<input id="date" type="date" required></label>
+<label>Paid by<select id="method"><option>UPI</option><option>Cash</option><option>Not paid yet</option></select></label>
+<label>Status<select id="status"><option>Paid</option><option>Pending</option></select></label>
+<label class="wide">Remarks (optional)<input id="note"></label>
+<button class="wide save">Save entry</button>
+</form>
+<label>Search customer<input id="q" type="search"></label>
+<p id="total" aria-live="polite"></p>
+<p id="msg" role="status"></p>
+<ul id="list"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let rows=[];
+try{rows=JSON.parse(localStorage.getItem('rows'))||[]}catch(e){}
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+function save(){try{localStorage.setItem('rows',JSON.stringify(rows));$('msg').textContent=''}catch(e){$('msg').textContent='Could not save on this device. Entries will be lost when you close the page.'}}
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function draw(){
+const q=$('q').value.trim().toLowerCase();
+const shown=rows.filter(r=>r.name.toLowerCase().includes(q));
+const due=shown.filter(r=>r.status==='Pending').reduce((s,r)=>s+r.amount,0);
+$('total').textContent='Pending: ₹'+due.toLocaleString('en-IN');
+$('list').replaceChildren(...shown.map(r=>{
+const li=el('li',''),top=el('div','','row'),acts=el('div','','acts');
+top.append(el('strong',r.name),el('span','₹'+r.amount.toLocaleString('en-IN')));
+const flip=el('button',r.status==='Pending'?'Mark paid':'Mark pending'),del=el('button','Delete');
+flip.onclick=()=>{r.status=r.status==='Pending'?'Paid':'Pending';if(r.status==='Paid'&&r.method==='Not paid yet')r.method='Method not noted';save();draw()};
+del.onclick=()=>{if(del.textContent==='Delete'){del.textContent='Tap again to delete';return}rows.splice(rows.indexOf(r),1);save();draw()};
+acts.append(flip,del);
+li.append(top,el('div',[r.date,r.method,r.note].filter(Boolean).join(', ')),el('div',r.status,r.status),acts);
+return li}));
+if(!shown.length)$('list').append(el('li',rows.length?'No customer matches that name.':'No entries yet. Add your first one above.'));
+}
+$('f').onsubmit=e=>{e.preventDefault();
+const name=$('name').value.trim();if(!name)return;
+rows.unshift({name,amount:+$('amount').value,date:$('date').value,method:$('method').value,status:$('method').value==='Not paid yet'?'Pending':$('status').value,note:$('note').value.trim()});
+save();$('f').reset();$('date').value=today();draw()};
+$('q').oninput=draw;
+$('date').value=today();
+draw();
+</script>
+</body>
+</html>
